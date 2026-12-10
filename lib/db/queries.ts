@@ -247,6 +247,48 @@ export async function getReviewsByListing(listingId: string): Promise<Review[]> 
   }));
 }
 
+// --- per-user --------------------------------------------------------------
+
+/** Published listings the user has bookmarked, most recently saved first. */
+export async function getBookmarkedListings(userId: string): Promise<Listing[]> {
+  const bookmarks = await prisma.bookmark.findMany({
+    where: { userId, listing: PUBLIC_LISTING },
+    include: { listing: { include: listingInclude } },
+    orderBy: { createdAt: "desc" },
+  });
+  return bookmarks.map((bookmark) => toListing(bookmark.listing));
+}
+
+export interface Submission {
+  id: string;
+  name: string;
+  slug: string;
+  directoryName: string;
+  directorySlug: string;
+  status: "pending" | "published" | "rejected" | "archived";
+  rejectionReason: string | null;
+  submittedAt: string;
+}
+
+/** Everything the user has submitted, in any status. Only for their own dashboard. */
+export async function getSubmissions(userId: string): Promise<Submission[]> {
+  const rows = await prisma.listing.findMany({
+    where: { submittedById: userId },
+    include: { directory: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    directoryName: row.directory.name,
+    directorySlug: row.directory.slug,
+    status: row.status.toLowerCase() as Submission["status"],
+    rejectionReason: row.rejectionReason,
+    submittedAt: row.createdAt.toISOString(),
+  }));
+}
+
 // --- categories ------------------------------------------------------------
 
 const categoryInclude = {

@@ -215,3 +215,20 @@ run only when these repository secrets exist:
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Deploying to Vercel |
 | `STAGING_DATABASE_URL` | Migrating the staging database |
 | `PRODUCTION_DATABASE_URL` | Migrating the production database |
+
+## Accounts
+
+Sign-up and login use Auth.js with email and password. Google and GitHub sign-in turn on
+automatically once their keys are set (see `.env.local.example`).
+
+- **Emails** (confirm address, reset password) are sent through Resend when `RESEND_API_KEY`
+  is set. Without it they are printed to the server log, which is how to follow the links
+  locally.
+- **Admins:** sign up normally, then run `npm run make-admin -- you@example.com`
+  (`--remove` to undo). Point `DATABASE_URL` at the production database to do this in
+  production. `/admin` is only open to admins.
+- **Sessions** are checked against the database on every request, so role changes apply at
+  once, and changing or resetting a password signs out every other device.
+
+Each environment needs its own `AUTH_SECRET`. Set it in the Vercel project settings for
+staging and production.

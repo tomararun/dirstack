@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,11 @@ import {
   LogIn,
   UserPlus,
   Search,
+  LayoutDashboard,
+  LogOut,
+  Shield,
 } from "lucide-react";
+import { logout } from "@/lib/auth/actions";
 
 export interface NavDirectory {
   slug: string;
@@ -28,6 +32,91 @@ export interface NavDirectory {
   icon: string;
   color: string;
   tagline: string;
+}
+
+export interface NavUser {
+  name: string | null;
+  email: string;
+  isAdmin: boolean;
+}
+
+function initials(user: NavUser): string {
+  const source = user.name?.trim() || user.email;
+  return source
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+const menuItemClass =
+  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+
+function AccountMenu({ user }: { user: NavUser }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const ref = useDismiss(open, () => setOpen(false));
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label="Account menu"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary transition-colors hover:bg-primary/20"
+      >
+        {initials(user)}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-border bg-background p-2 shadow-xl">
+          <div className="px-3 py-2 mb-1 border-b border-border">
+            <p className="text-sm font-medium truncate">{user.name || "Your account"}</p>
+            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+          </div>
+          <Link href="/dashboard" className={menuItemClass}>
+            <LayoutDashboard className="h-4 w-4" />
+            Dashboard
+          </Link>
+          {user.isAdmin && (
+            <Link href="/admin" className={menuItemClass}>
+              <Shield className="h-4 w-4" />
+              Admin
+            </Link>
+          )}
+          <form action={logout}>
+            <button type="submit" className={menuItemClass}>
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const navLinks = [
@@ -39,13 +128,15 @@ const navLinks = [
 
 interface NavbarProps {
   directories: NavDirectory[];
+  user: NavUser | null;
 }
 
-export function Navbar({ directories }: NavbarProps) {
+export function Navbar({ directories, user }: NavbarProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDirectoriesOpen, setIsDirectoriesOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const closeDirectories = useCallback(() => setIsDirectoriesOpen(false), []);
+  const dropdownRef = useDismiss(isDirectoriesOpen, closeDirectories);
   const pathname = usePathname();
 
   const inDirectory = directories.some(
@@ -65,22 +156,6 @@ export function Navbar({ directories }: NavbarProps) {
     setIsMobileMenuOpen(false);
     setIsDirectoriesOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    if (!isDirectoriesOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!dropdownRef.current?.contains(e.target as Node)) setIsDirectoriesOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsDirectoriesOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isDirectoriesOpen]);
 
   const linkClass = (active: boolean) =>
     cn(
@@ -180,18 +255,24 @@ export function Navbar({ directories }: NavbarProps) {
               <Search className="h-4 w-4" />
             </Link>
             <ThemeToggle />
-            <Link href="/login">
-              <Button variant="ghost" size="sm" className="gap-2">
-                <LogIn className="h-4 w-4" />
-                Log In
-              </Button>
-            </Link>
-            <Link href="/signup">
-              <Button size="sm" className="gap-2">
-                <UserPlus className="h-4 w-4" />
-                Sign Up
-              </Button>
-            </Link>
+            {user ? (
+              <AccountMenu user={user} />
+            ) : (
+              <>
+                <Link href="/login">
+                  <Button variant="ghost" size="sm" className="gap-2">
+                    <LogIn className="h-4 w-4" />
+                    Log In
+                  </Button>
+                </Link>
+                <Link href="/signup">
+                  <Button size="sm" className="gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    Sign Up
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -270,18 +351,48 @@ export function Navbar({ directories }: NavbarProps) {
           </div>
 
           <div className="pt-3 border-t border-border mt-3 flex flex-col gap-2">
-            <Link href="/login">
-              <Button variant="outline" className="w-full justify-center gap-2">
-                <LogIn className="h-4 w-4" />
-                Log In
-              </Button>
-            </Link>
-            <Link href="/signup">
-              <Button className="w-full justify-center gap-2">
-                <UserPlus className="h-4 w-4" />
-                Sign Up
-              </Button>
-            </Link>
+            {user ? (
+              <>
+                <p className="px-3 text-xs text-muted-foreground truncate">
+                  Signed in as {user.email}
+                </p>
+                <Link href="/dashboard">
+                  <Button variant="outline" className="w-full justify-center gap-2">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Button>
+                </Link>
+                {user.isAdmin && (
+                  <Link href="/admin">
+                    <Button variant="outline" className="w-full justify-center gap-2">
+                      <Shield className="h-4 w-4" />
+                      Admin
+                    </Button>
+                  </Link>
+                )}
+                <form action={logout}>
+                  <Button type="submit" variant="ghost" className="w-full justify-center gap-2">
+                    <LogOut className="h-4 w-4" />
+                    Sign out
+                  </Button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link href="/login">
+                  <Button variant="outline" className="w-full justify-center gap-2">
+                    <LogIn className="h-4 w-4" />
+                    Log In
+                  </Button>
+                </Link>
+                <Link href="/signup">
+                  <Button className="w-full justify-center gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    Sign Up
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

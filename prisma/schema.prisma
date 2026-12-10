@@ -157,20 +157,68 @@ enum Role {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String?
-  image         String?
-  bio           String?
-  passwordHash  String?
-  role          Role      @default(USER)
-  emailVerified DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  // Always stored lower-cased.
+  email          String    @unique
+  name           String?
+  image          String?
+  bio            String?
+  // Null for accounts that only sign in with Google / GitHub.
+  passwordHash   String?
+  role           Role      @default(USER)
+  emailVerified  DateTime?
+  // Bumped on password change / reset. Sessions carry the value they were
+  // issued with, so bumping it signs the user out everywhere.
+  sessionVersion Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  listings  Listing[]
-  reviews   Review[]
-  bookmarks Bookmark[]
+  accounts   Account[]
+  authTokens AuthToken[]
+  listings   Listing[]
+  reviews    Review[]
+  bookmarks  Bookmark[]
+}
+
+// OAuth sign-ins (Google, GitHub). Shape required by @auth/prisma-adapter.
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+// Single-use links sent by email. Only a SHA-256 hash of the token is stored,
+// so a database leak does not expose working links.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
 }
 
 model Review {

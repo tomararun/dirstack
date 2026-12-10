@@ -1,3 +1,6 @@
+// Auth pages depend on the session cookie, so they are rendered per request.
+export const dynamic = "force-dynamic";
+
 export default function AuthLayout({
   children,
 }: {
