@@ -1,0 +1,206 @@
+name: Pipeline
+
+# Flow: work lands on `staging`, gets verified and deployed to the staging
+# site, then a pull request from `staging` into `production` takes it live.
+
+on:
+  push:
+    branches: [main, staging, production]
+  pull_request:
+    branches: [staging, production]
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  # Never cancel a deploy halfway through.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Production only accepts changes that have already been through staging.
+  source-check:
+    name: Production takes changes from staging only
+    if: github.event_name == 'pull_request' && github.base_ref == 'production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "staging" ]; then
+            echo "::error::Pull requests into production must come from staging (this one is from '$HEAD_REF')."
+            exit 1
+          fi
+
+  verify:
+    name: Verify (migrations, types, build, smoke test)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/app
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply migrations to a fresh database
+        run: npx prisma migrate deploy
+
+      - name: Seed
+        run: npx prisma db seed
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+
+      - name: Smoke test
+        run: |
+          npm run start > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://localhost:3000/ && break
+            sleep 1
+          done
+
+          fail=0
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000$1")
+            if [ "$code" = "$2" ]; then
+              echo "ok   $code $1"
+            else
+              echo "FAIL $code $1 (expected $2)"
+              fail=1
+            fi
+          }
+          check / 200
+          check /ai-tools 200
+          check /ai-tools/novawrite 200
+          check /ai-tools/category/seo-tools 200
+          check /ai-newsletters 200
+          check /categories 200
+          check /collections 200
+          check "/search?q=seo" 200
+          check /submit 200
+          check /sitemap.xml 200
+          check /this-directory-does-not-exist 404
+          check /ai-tools/this-listing-does-not-exist 404
+
+          if [ "$fail" = "1" ]; then
+            echo "--- server log"
+            cat server.log
+            exit 1
+          fi
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+    steps:
+      - name: Check deployment is configured
+        id: config
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ] || [ -z "$DATABASE_URL" ]; then
+            echo "::warning::Staging deploy skipped: add the VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and STAGING_DATABASE_URL repository secrets to turn it on."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.config.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Apply migrations to the staging database
+        if: steps.config.outputs.ready == 'true'
+        run: npx prisma migrate deploy
+
+      - name: Build and deploy
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          npx vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          npx vercel@latest build --token="$VERCEL_TOKEN"
+          url=$(npx vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN")
+          echo "Staging deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-production:
+    name: Deploy to production
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - name: Check deployment is configured
+        id: config
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ] || [ -z "$DATABASE_URL" ]; then
+            echo "::warning::Production deploy skipped: add the VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and PRODUCTION_DATABASE_URL repository secrets to turn it on."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.config.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Apply migrations to the production database
+        if: steps.config.outputs.ready == 'true'
+        run: npx prisma migrate deploy
+
+      - name: Build and deploy
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          npx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx vercel@latest build --prod --token="$VERCEL_TOKEN"
+          url=$(npx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "Production deployed: $url" >> "$GITHUB_STEP_SUMMARY"
