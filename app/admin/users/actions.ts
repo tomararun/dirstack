@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth/session";
 import type { FormState } from "@/lib/auth/actions";
 import { text } from "@/lib/admin/validation";
+import { deleteUserAndRecount } from "@/lib/listings/stats";
 
 export async function setUserRole(_prev: FormState, formData: FormData): Promise<FormState> {
   const me = await requireAdmin();
@@ -31,9 +32,9 @@ export async function deleteUser(_prev: FormState, formData: FormData): Promise<
   if (!user) return {};
   if (user.role === "ADMIN") return { error: "Remove their admin role first." };
 
-  // Their bookmarks and reviews go with them; listings they submitted stay.
-  // TODO(phase 3): recompute listing rating and bookmark counters here too.
-  await prisma.user.delete({ where: { id } });
+  // Their bookmarks and reviews go with them (and listing counters are
+  // fixed); listings they submitted stay.
+  await deleteUserAndRecount(id);
   revalidatePath("/admin", "layout");
   return {};
 }

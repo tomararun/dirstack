@@ -24,6 +24,7 @@ export const RESERVED_SLUGS = new Set([
   "forgot-password",
   "login",
   "logout",
+  "newsletter",
   "pricing",
   "privacy",
   "reset-password",

@@ -6,11 +6,14 @@ import {
   getReviewsByListing,
   getSimilarListings,
 } from "@/lib/db/queries";
-import { ListingDetail } from "@/components/listings/listing-detail";
+import { ListingDetail, type ReviewViewer } from "@/components/listings/listing-detail";
+import { getSessionUser } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
 import { siteUrl } from "@/lib/site";
 
 interface Props {
   params: { directory: string; slug: string };
+  searchParams: { tab?: string };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -29,14 +32,39 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ListingPage({ params }: Props) {
+async function viewerFor(listingId: string): Promise<{ viewer: ReviewViewer; saved: boolean }> {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) return { viewer: { state: "signed-out" }, saved: false };
+
+  const [user, listing, review, bookmark] = await Promise.all([
+    prisma.user.findUnique({ where: { id: sessionUser.id }, select: { emailVerified: true } }),
+    prisma.listing.findUnique({ where: { id: listingId }, select: { submittedById: true } }),
+    prisma.review.findUnique({
+      where: { listingId_userId: { listingId, userId: sessionUser.id } },
+      select: { id: true, rating: true, title: true, content: true },
+    }),
+    prisma.bookmark.findUnique({
+      where: { userId_listingId: { userId: sessionUser.id, listingId } },
+      select: { listingId: true },
+    }),
+  ]);
+  const saved = Boolean(bookmark);
+  if (!user?.emailVerified) return { viewer: { state: "unverified" }, saved };
+  if (listing?.submittedById === sessionUser.id) {
+    return { viewer: { state: "own-listing", userId: sessionUser.id }, saved };
+  }
+  return { viewer: { state: "can-review", userId: sessionUser.id, existing: review ?? undefined }, saved };
+}
+
+export default async function ListingPage({ params, searchParams }: Props) {
   const listing = await getListingBySlug(params.directory, params.slug);
   if (!listing) notFound();
 
-  const [directory, reviews, similar] = await Promise.all([
+  const [directory, reviews, similar, { viewer, saved }] = await Promise.all([
     getDirectoryBySlug(params.directory),
     getReviewsByListing(listing.id),
     getSimilarListings(listing),
+    viewerFor(listing.id),
   ]);
 
   const structuredData: Record<string, unknown> = {
@@ -66,7 +94,15 @@ export default async function ListingPage({ params }: Props) {
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
-      <ListingDetail tool={listing} reviews={reviews} similarTools={similar} />
+      <ListingDetail
+        tool={listing}
+        reviews={reviews}
+        similarTools={similar}
+        viewer={viewer}
+        savedByViewer={saved}
+        path={`/${listing.directory.slug}/${listing.slug}`}
+        initialTab={searchParams.tab === "reviews" ? "reviews" : undefined}
+      />
     </>
   );
 }

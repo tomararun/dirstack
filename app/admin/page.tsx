@@ -28,7 +28,7 @@ export default async function AdminPage() {
 
   const stats = [
     { label: "Published listings", value: published, href: "/admin/listings?status=PUBLISHED" },
-    { label: "Waiting for review", value: waiting, href: "/admin/listings?status=PENDING" },
+    { label: "Waiting for review", value: waiting, href: "/admin/submissions" },
     { label: "All listings", value: listings, href: "/admin/listings" },
     { label: "Users", value: users, href: "/admin/users" },
     { label: "Blog posts", value: posts, href: "/admin/blog" },

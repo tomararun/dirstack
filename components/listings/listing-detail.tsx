@@ -22,13 +22,56 @@ import {
   Calendar,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useBookmarks } from "@/components/bookmarks/bookmarks-provider";
+import { ReviewForm } from "./review-form";
 
 type Tab = "overview" | "pricing" | "reviews";
+
+/** What the person looking at the page may do with reviews. */
+export type ReviewViewer =
+  | { state: "signed-out" }
+  | { state: "unverified" }
+  | { state: "own-listing"; userId: string }
+  | {
+      state: "can-review";
+      userId: string;
+      existing?: { id: string; rating: number; title: string; content: string };
+    };
 
 interface ListingDetailProps {
   tool: Listing;
   reviews: Review[];
   similarTools: Listing[];
+  viewer: ReviewViewer;
+  /** Path of this page, to come back to after logging in. */
+  path: string;
+}
+
+function ReviewPrompt({ viewer, listingId, path }: { viewer: ReviewViewer; listingId: string; path: string }) {
+  if (viewer.state === "can-review") {
+    // Not keyed on the review: remounting after the first post would wipe the
+    // "review posted" confirmation.
+    return <ReviewForm listingId={listingId} existing={viewer.existing} />;
+  }
+  const message =
+    viewer.state === "signed-out" ? (
+      <>
+        <Link href={`/login?callbackUrl=${encodeURIComponent(`${path}?tab=reviews`)}`} className="font-medium text-primary hover:underline">
+          Log in
+        </Link>{" "}
+        to write a review.
+      </>
+    ) : viewer.state === "unverified" ? (
+      <>
+        Confirm your email address to write reviews.{" "}
+        <Link href="/dashboard" className="font-medium text-primary hover:underline">
+          Resend the link
+        </Link>
+      </>
+    ) : (
+      "You submitted this listing, so you can't review it."
+    );
+  return <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">{message}</p>;
 }
 
 interface Tier {
@@ -57,11 +100,21 @@ function getTiers(tool: Listing): Tier[] {
   return tiers;
 }
 
-export function ListingDetail({ tool, reviews, similarTools }: ListingDetailProps) {
-  // Local only for now; saved bookmarks arrive with user accounts.
-  const [isBookmarked, setIsBookmarked] = useState(false);
+export function ListingDetail({
+  tool,
+  reviews,
+  similarTools,
+  viewer,
+  path,
+  initialTab,
+  savedByViewer,
+}: ListingDetailProps & { initialTab?: Tab; savedByViewer: boolean }) {
+  const bookmarks = useBookmarks();
+  const isBookmarked = bookmarks.ready ? bookmarks.isBookmarked(tool.id) : savedByViewer;
+  // The server's count, adjusted when this person saves / un-saves here.
+  const savedCount = Math.max(0, tool.bookmarks - Number(savedByViewer) + Number(isBookmarked));
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? "overview");
 
   const { directory } = tool;
   const tiers = getTiers(tool);
@@ -135,11 +188,11 @@ export function ListingDetail({ tool, reviews, similarTools }: ListingDetailProp
                   <Separator orientation="vertical" className="h-5 hidden sm:block" />
                 </>
               )}
-              {tool.bookmarks > 0 && (
+              {savedCount > 0 && (
                 <>
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <Bookmark className="h-4 w-4" />
-                    <span>{formatNumber(tool.bookmarks)} saved</span>
+                    <span>{formatNumber(savedCount)} saved</span>
                   </div>
                   <Separator orientation="vertical" className="h-5 hidden sm:block" />
                 </>
@@ -161,7 +214,8 @@ export function ListingDetail({ tool, reviews, similarTools }: ListingDetailProp
                 variant="outline"
                 size="lg"
                 className="gap-2"
-                onClick={() => setIsBookmarked(!isBookmarked)}
+                onClick={() => bookmarks.toggle(tool.id)}
+                disabled={bookmarks.pending(tool.id)}
                 aria-pressed={isBookmarked}
               >
                 <Bookmark className={cn("h-4 w-4", isBookmarked && "fill-current")} />
@@ -351,6 +405,7 @@ export function ListingDetail({ tool, reviews, similarTools }: ListingDetailProp
                 className="space-y-4"
               >
                 <h2 className="text-xl font-bold">Reviews ({reviews.length})</h2>
+                <ReviewPrompt viewer={viewer} listingId={tool.id} path={path} />
                 {reviews.length > 0 ? (
                   reviews.map((review) => (
                     <div key={review.id} className="p-5 rounded-2xl border border-border bg-card">
@@ -364,7 +419,12 @@ export function ListingDetail({ tool, reviews, similarTools }: ListingDetailProp
                               .slice(0, 2)}
                           </div>
                           <div>
-                            <p className="font-medium text-sm">{review.userName}</p>
+                            <p className="font-medium text-sm">
+                              {review.userName}
+                              {"userId" in viewer && viewer.userId === review.userId && (
+                                <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>
+                              )}
+                            </p>
                             <p className="text-xs text-muted-foreground">{formatDate(review.createdAt)}</p>
                           </div>
                         </div>

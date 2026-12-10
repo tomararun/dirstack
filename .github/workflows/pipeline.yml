@@ -119,6 +119,10 @@ jobs:
           check /admin 302
           check /admin/directories 302
           check /admin/listings/import 302
+          check /admin/submissions 302
+          check "/newsletter/confirm?token=nope" 200
+          check "/newsletter/unsubscribe?token=nope" 200
+          check /api/me/bookmarks 200
 
           if [ "$fail" = "1" ]; then
             echo "--- server log"

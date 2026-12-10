@@ -49,17 +49,58 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function layout(heading: string, body: string, action: { label: string; url: string }): string {
+function layout(heading: string, body: string, action?: { label: string; url: string }, footer?: string): string {
+  const paragraphs = body
+    .split("\n\n")
+    .map((p) => `<p style="margin:0 0 16px;line-height:1.5;color:#52525b">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  const button = action
+    ? `<a href="${escapeHtml(action.url)}" style="display:inline-block;margin-top:8px;background:#18181b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${escapeHtml(action.label)}</a>
+    <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa">If the button does not work, paste this link into your browser:<br>${escapeHtml(action.url)}</p>`
+    : "";
+  const foot = footer
+    ? `<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa">${footer}</p>`
+    : "";
   return `<!doctype html>
 <html><body style="margin:0;background:#f6f6f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">
   <div style="max-width:480px;margin:40px auto;background:#ffffff;border-radius:12px;padding:32px">
     <p style="margin:0 0 24px;font-weight:700;font-size:18px">${escapeHtml(siteName)}</p>
     <h1 style="margin:0 0 12px;font-size:20px">${escapeHtml(heading)}</h1>
-    <p style="margin:0 0 24px;line-height:1.5;color:#52525b">${escapeHtml(body)}</p>
-    <a href="${escapeHtml(action.url)}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${escapeHtml(action.label)}</a>
-    <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa">If the button does not work, paste this link into your browser:<br>${escapeHtml(action.url)}</p>
+    ${paragraphs}
+    ${button}
+    ${foot}
   </div>
 </body></html>`;
+}
+
+/** A plain notification: heading, text (blank line = new paragraph), optional button. */
+export function noticeEmail(options: {
+  to: string;
+  subject: string;
+  heading: string;
+  body: string;
+  action?: { label: string; url: string };
+}): Email {
+  const { to, subject, heading, body, action } = options;
+  return {
+    to,
+    subject,
+    text: `${body}${action ? `\n\n${action.label}: ${action.url}` : ""}`,
+    html: layout(heading, body, action),
+  };
+}
+
+export function newsletterConfirmEmail(to: string, token: string): Email {
+  const confirmUrl = `${siteUrl}/newsletter/confirm?token=${encodeURIComponent(token)}`;
+  const unsubscribeUrl = `${siteUrl}/newsletter/unsubscribe?token=${encodeURIComponent(token)}`;
+  const body = `Please confirm that you want the ${siteName} newsletter at this address. If you didn't sign up, ignore this email and you won't hear from us.`;
+  return {
+    to,
+    subject: `Confirm your ${siteName} newsletter subscription`,
+    text: `${body}\n\nConfirm: ${confirmUrl}`,
+    html: layout("Confirm your subscription", body, { label: "Confirm subscription", url: confirmUrl },
+      `Not you? <a href="${escapeHtml(unsubscribeUrl)}" style="color:#a1a1aa">Remove this address</a>.`),
+  };
 }
 
 export function verificationEmail(to: string, token: string): Email {

@@ -1,22 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useFormState, useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Check, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { subscribe } from "@/lib/newsletter/actions";
+
+function SubscribeButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button
+      type="submit"
+      size="lg"
+      isLoading={pending}
+      className="h-12 bg-white text-primary hover:bg-white/90 gap-2 shrink-0"
+    >
+      {pending ? "Subscribing..." : "Subscribe"}
+      {!pending && <ArrowRight className="h-4 w-4" />}
+    </Button>
+  );
+}
 
 export function NewsletterSection() {
-  const [email, setEmail] = useState("");
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (email.trim()) {
-      setIsSubmitted(true);
-      setEmail("");
-    }
-  };
+  const [state, action] = useFormState(subscribe, {});
 
   return (
     <section className="py-16 lg:py-24">
@@ -42,43 +49,50 @@ export function NewsletterSection() {
               Stay in the loop
             </h2>
             <p className="text-white/70 text-lg mb-8 max-w-lg mx-auto">
-              Get weekly updates on the best new AI tools, exclusive deals, and insider tips delivered to your inbox.
+              The best new listings from every directory, in one email.
             </p>
 
-            {isSubmitted ? (
+            {state.success ? (
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 className="flex items-center justify-center gap-2 text-white"
+                role="status"
               >
                 <div className="h-10 w-10 rounded-full bg-white/20 flex items-center justify-center">
                   <Check className="h-5 w-5" />
                 </div>
-                <span className="font-medium">Thanks for subscribing!</span>
+                <span className="font-medium">{state.success}</span>
               </motion.div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+              <form action={action} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto" noValidate>
+                {/* Left empty by people; filled in by bots. */}
+                <div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
+                  <label htmlFor="newsletter-company">Company</label>
+                  <input id="newsletter-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
+                </div>
                 <Input
                   type="email"
+                  name="email"
                   placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  aria-label="Email address"
+                  autoComplete="email"
                   required
+                  aria-invalid={state.error ? true : undefined}
+                  aria-describedby={state.error ? "newsletter-error" : undefined}
                   className="h-12 bg-white/10 border-white/20 text-white placeholder:text-white/50 focus-visible:ring-white/30"
                 />
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="h-12 bg-white text-primary hover:bg-white/90 gap-2 shrink-0"
-                >
-                  Subscribe
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+                <SubscribeButton />
               </form>
+            )}
+            {state.error && (
+              <p id="newsletter-error" role="alert" className="mt-3 text-sm font-medium text-white">
+                {state.error}
+              </p>
             )}
 
             <p className="text-white/40 text-xs mt-4">
-              No spam, ever. Unsubscribe anytime.
+              We&apos;ll email you a link to confirm. Unsubscribe anytime.
             </p>
           </div>
         </motion.div>

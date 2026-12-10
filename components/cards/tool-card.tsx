@@ -7,7 +7,7 @@ import { cn, formatNumber, getPricingColor, getPricingLabel } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge";
 import { ListingLogo } from "@/components/ui/listing-logo";
 import { Star, Bookmark, ArrowRight, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useBookmarks } from "@/components/bookmarks/bookmarks-provider";
 
 interface ToolCardProps {
   tool: Listing;
@@ -38,8 +38,8 @@ function PricingBadge({ tool, className }: { tool: Listing; className?: string }
 }
 
 export function ToolCard({ tool, variant = "default", showDirectory = false, className }: ToolCardProps) {
-  // Local only for now; saved bookmarks arrive with user accounts.
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const bookmarks = useBookmarks();
+  const isBookmarked = bookmarks.isBookmarked(tool.id);
   const href = `/${tool.directory.slug}/${tool.slug}`;
   const context = showDirectory ? tool.directory.name : tool.category?.name;
 
@@ -156,14 +156,16 @@ export function ToolCard({ tool, variant = "default", showDirectory = false, cla
           </div>
         </div>
         <button
-          onClick={() => setIsBookmarked(!isBookmarked)}
+          onClick={() => bookmarks.toggle(tool.id)}
+          disabled={bookmarks.pending(tool.id)}
+          aria-pressed={isBookmarked}
           className={cn(
             "relative z-10 p-1.5 rounded-lg transition-colors shrink-0",
             isBookmarked
               ? "text-primary bg-primary/10"
               : "text-muted-foreground hover:text-foreground hover:bg-accent"
           )}
-          aria-label={isBookmarked ? "Remove bookmark" : "Add bookmark"}
+          aria-label={isBookmarked ? `Remove ${tool.name} from saved` : `Save ${tool.name}`}
         >
           <Bookmark className={cn("h-4 w-4", isBookmarked && "fill-current")} />
         </button>

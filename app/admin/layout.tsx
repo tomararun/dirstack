@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { requireAdmin } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 // be called directly without loading any page.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
+  const pending = await prisma.listing.count({ where: { status: "PENDING" } });
   return (
     <div className="min-h-screen flex flex-col">
       <SiteHeader />
@@ -19,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <p className="mb-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">
                 Admin
               </p>
-              <AdminNav />
+              <AdminNav pending={pending} />
             </aside>
             <div className="min-w-0 flex-1">{children}</div>
           </div>

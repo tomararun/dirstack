@@ -8,6 +8,7 @@ import { signIn, signOut } from "@/lib/auth";
 import { requireUser } from "@/lib/auth/session";
 import { hashPassword, passwordSchema, verifyPassword } from "@/lib/auth/password";
 import type { FormState } from "@/lib/auth/actions";
+import { deleteUserAndRecount } from "@/lib/listings/stats";
 
 function firstErrors(error: z.ZodError): FormState {
   const fieldErrors: Record<string, string> = {};
@@ -96,11 +97,10 @@ export async function deleteAccount(_prev: FormState, formData: FormData): Promi
     }
   }
 
-  // Cascades to OAuth accounts, tokens, bookmarks and reviews. Listings the
-  // user submitted stay, without an owner.
-  // TODO(phase 3): recompute listing rating and bookmark counters once
-  // reviews and bookmarks are written by users.
-  await prisma.user.delete({ where: { id: user.id } });
+  // Cascades to OAuth accounts, tokens, bookmarks and reviews, then fixes the
+  // counters on the affected listings. Listings the user submitted stay,
+  // without an owner.
+  await deleteUserAndRecount(user.id);
   await signOut({ redirectTo: "/" });
   return {};
 }

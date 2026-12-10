@@ -284,10 +284,18 @@ enum SubscriberStatus {
 }
 
 model NewsletterSubscriber {
-  id          String           @id @default(cuid())
-  email       String           @unique
-  status      SubscriberStatus @default(PENDING)
-  token       String           @unique @default(cuid())
-  createdAt   DateTime         @default(now())
-  confirmedAt DateTime?
+  id             String           @id @default(cuid())
+  // Always stored lower-cased.
+  email          String           @unique
+  status         SubscriberStatus @default(PENDING)
+  // Random secret in confirm / unsubscribe links. Set by the app, not the default.
+  token          String           @unique @default(cuid())
+  createdAt      DateTime         @default(now())
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  // When the last confirmation email went out, so the form can't be used to
+  // flood someone's inbox.
+  confirmSentAt  DateTime?
+
+  @@index([status])
 }

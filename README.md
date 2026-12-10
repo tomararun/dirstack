@@ -248,3 +248,18 @@ Everything on the site is managed at `/admin` (admins only; see "Accounts" for m
 | Users | Search users, grant or remove admin rights, delete accounts. |
 
 Images (logos, screenshots, covers) are entered as https links for now.
+
+## Submissions, bookmarks, reviews and newsletter
+
+- **Submissions** (`/submit`) need an account with a confirmed email; up to 5 a day per person,
+  and a website already listed (or waiting) in the same directory is refused. Submissions
+  wait in **Admin → Submissions**; approving publishes and emails the submitter, rejecting
+  needs a reason, which the submitter sees by email and on their dashboard.
+- **Bookmarks** need an account. Saved listings appear on the dashboard.
+- **Reviews** need a confirmed email: one per person per listing, editable and deletable, and
+  not on a listing you submitted. Admins can remove any review in **Admin → Reviews**. Listing
+  ratings and saved counts are recounted on every change, including account deletion.
+- **Newsletter** sign-ups are double opt-in: the emailed link opens a page with a confirm
+  button (so email scanners can't confirm or unsubscribe anyone). **Admin → Newsletter**
+  exports confirmed subscribers as CSV, each with an unsubscribe link for your email tool.
+  Sending the newsletter itself is done in that tool.

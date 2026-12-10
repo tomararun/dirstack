@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ThemeProvider } from "next-themes";
 import { siteUrl } from "@/lib/site";
+import { BookmarksProvider } from "@/components/bookmarks/bookmarks-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -75,7 +76,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange={false}
         >
-          {children}
+          <BookmarksProvider>{children}</BookmarksProvider>
         </ThemeProvider>
       </body>
     </html>
