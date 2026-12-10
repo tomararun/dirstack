@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
 import {
+  getBlogPosts,
   getCategories,
   getCollections,
   getListings,
@@ -10,11 +11,12 @@ import { siteUrl } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [directories, listings, categories, collections] = await Promise.all([
+  const [directories, listings, categories, collections, posts] = await Promise.all([
     getPublishedDirectories(),
     getListings(),
     getCategories(),
     getCollections(),
+    getBlogPosts(),
   ]);
   const now = new Date();
 
@@ -25,6 +27,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     { url: `${siteUrl}/pricing`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${siteUrl}/submit`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    ...["about", "contact", "privacy", "terms", "cookies"].map((page) => ({
+      url: `${siteUrl}/${page}`,
+      changeFrequency: "yearly" as const,
+      priority: 0.3,
+    })),
+    ...posts.map((post) => ({
+      url: `${siteUrl}/blog/${post.slug}`,
+      lastModified: new Date(post.publishedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
     ...directories.map((directory) => ({
       url: `${siteUrl}/${directory.slug}`,
       lastModified: now,

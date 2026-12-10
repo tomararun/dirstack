@@ -6,6 +6,8 @@ interface Email {
   subject: string;
   text: string;
   html: string;
+  /** Where replies go, e.g. the visitor who used the contact form. */
+  replyTo?: string;
 }
 
 let client: Resend | null = null;
@@ -21,7 +23,9 @@ export async function sendEmail(email: Email): Promise<void> {
     if (process.env.NODE_ENV === "production") {
       console.error(`[email] RESEND_API_KEY is not set; "${email.subject}" was not sent.`);
     } else {
-      console.info(`\n[email] To: ${email.to}\n[email] Subject: ${email.subject}\n${email.text}\n`);
+      console.info(
+        `\n[email] To: ${email.to}\n${email.replyTo ? `[email] Reply-To: ${email.replyTo}\n` : ""}[email] Subject: ${email.subject}\n${email.text}\n`
+      );
     }
     return;
   }
@@ -33,6 +37,7 @@ export async function sendEmail(email: Email): Promise<void> {
     subject: email.subject,
     text: email.text,
     html: email.html,
+    ...(email.replyTo ? { replyTo: email.replyTo } : {}),
   });
   if (error) {
     // Logged, not thrown: callers must not reveal delivery problems (for

@@ -375,12 +375,10 @@ export const getCollectionBySlug = cache(async (slug: string): Promise<Collectio
 
 // --- blog ------------------------------------------------------------------
 
-export async function getBlogPosts(): Promise<BlogPost[]> {
-  const rows = await prisma.blogPost.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: { publishedAt: "desc" },
-  });
-  return rows.map((row) => ({
+type BlogPostRow = Prisma.BlogPostGetPayload<object>;
+
+function toBlogPost(row: BlogPostRow): BlogPost {
+  return {
     id: row.id,
     title: row.title,
     slug: row.slug,
@@ -391,8 +389,29 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
     publishedAt: (row.publishedAt ?? row.createdAt).toISOString(),
     readTime: row.readTime,
     tags: row.tags,
-  }));
+  };
 }
+
+export async function getBlogPosts(options: { limit?: number; exclude?: string } = {}): Promise<BlogPost[]> {
+  const rows = await prisma.blogPost.findMany({
+    where: { status: "PUBLISHED", ...(options.exclude ? { id: { not: options.exclude } } : {}) },
+    orderBy: { publishedAt: "desc" },
+    take: options.limit,
+  });
+  return rows.map(toBlogPost);
+}
+
+/**
+ * A blog post by its URL name. Drafts are only returned when asked for
+ * (admins previewing); everyone else gets null for them.
+ */
+export const getBlogPost = cache(
+  async (slug: string, includeDrafts = false): Promise<(BlogPost & { isDraft: boolean }) | null> => {
+    const row = await prisma.blogPost.findUnique({ where: { slug } });
+    if (!row || (row.status !== "PUBLISHED" && !includeDrafts)) return null;
+    return { ...toBlogPost(row), isDraft: row.status !== "PUBLISHED" };
+  }
+);
 
 // --- stats -----------------------------------------------------------------
 

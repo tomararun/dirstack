@@ -263,3 +263,15 @@ Images (logos, screenshots, covers) are entered as https links for now.
   button (so email scanners can't confirm or unsubscribe anyone). **Admin → Newsletter**
   exports confirmed subscribers as CSV, each with an unsubscribe link for your email tool.
   Sending the newsletter itself is done in that tool.
+
+## Content pages
+
+- **Blog posts** (`/blog/<url-name>`) render the Markdown written in Admin → Blog. Raw HTML and
+  `javascript:` links in posts are not rendered. Drafts can be previewed by admins only.
+- **About, Contact, Privacy, Terms and Cookies** pages. The legal pages describe what this
+  codebase actually does (cookies set, data kept, retention). They are drafts: have them
+  reviewed before launch, and update `LEGAL_UPDATED` in `lib/site.ts` when they change.
+- Operator details for these pages come from optional environment variables
+  (`NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_GOVERNING_LAW`,
+  `NEXT_PUBLIC_SOCIAL_*`); see `.env.local.example`. Contact form messages go to the contact
+  address if set, otherwise to every admin, with Reply-To set to the sender.

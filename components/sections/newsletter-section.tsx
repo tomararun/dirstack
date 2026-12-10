@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useFormState, useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,8 +92,12 @@ export function NewsletterSection() {
               </p>
             )}
 
-            <p className="text-white/40 text-xs mt-4">
-              We&apos;ll email you a link to confirm. Unsubscribe anytime.
+            <p className="text-white/60 text-xs mt-4">
+              We&apos;ll email you a link to confirm. Unsubscribe anytime. See our{" "}
+              <Link href="/privacy" className="underline hover:text-white">
+                privacy policy
+              </Link>
+              .
             </p>
           </div>
         </motion.div>

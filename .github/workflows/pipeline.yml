@@ -123,6 +123,12 @@ jobs:
           check "/newsletter/confirm?token=nope" 200
           check "/newsletter/unsubscribe?token=nope" 200
           check /api/me/bookmarks 200
+          check /about 200
+          check /contact 200
+          check /privacy 200
+          check /terms 200
+          check /cookies 200
+          check /blog/this-post-does-not-exist 404
 
           if [ "$fail" = "1" ]; then
             echo "--- server log"
