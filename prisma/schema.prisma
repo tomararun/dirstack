@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Directories: each one is a self-contained listing site (AI Tools, AI
+// Newsletters, Startups, ...). Admins create, publish and shut them down.
+// ---------------------------------------------------------------------------
+
+enum DirectoryStatus {
+  DRAFT // being set up, not visible to the public
+  PUBLISHED // live
+  ARCHIVED // shut down: hidden everywhere, data kept so it can be reopened
+}
+
+model Directory {
+  id           String          @id @default(cuid())
+  name         String
+  slug         String          @unique
+  tagline      String          @default("")
+  description  String          @default("")
+  icon         String          @default("Layers")
+  color        String          @default("#6366F1")
+  // What one entry is called, e.g. "Tool" / "Tools", "Newsletter" / "Newsletters".
+  itemSingular String          @default("Listing")
+  itemPlural   String          @default("Listings")
+  // Whether listings in this directory carry Free / Freemium / Paid pricing.
+  showPricing  Boolean         @default(false)
+  // schema.org type used for structured data on listing pages.
+  schemaType   String          @default("Thing")
+  // Custom fields for this directory: [{ key, label, type, options? }]
+  fields       Json            @default("[]")
+  status       DirectoryStatus @default(DRAFT)
+  sortOrder    Int             @default(0)
+  publishedAt  DateTime?
+  archivedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  categories Category[]
+  listings   Listing[]
+
+  @@index([status, sortOrder])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  directoryId String
+  name        String
+  slug        String
+  description String   @default("")
+  icon        String   @default("Zap")
+  color       String   @default("#6366F1")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  directory       Directory @relation(fields: [directoryId], references: [id], onDelete: Cascade)
+  listings        Listing[] @relation("ListingCategories")
+  primaryListings Listing[] @relation("PrimaryCategory")
+
+  @@unique([directoryId, slug])
+}
+
+// ---------------------------------------------------------------------------
+// Listings: one entry in a directory. A user submission is a listing with
+// status PENDING until an admin approves it.
+// ---------------------------------------------------------------------------
+
+enum ListingStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum Pricing {
+  FREE
+  FREEMIUM
+  PAID
+}
+
+model Listing {
+  id                String        @id @default(cuid())
+  directoryId       String
+  name              String
+  slug              String
+  description       String
+  longDescription   String?
+  logo              String?
+  screenshots       String[]      @default([])
+  websiteUrl        String
+  primaryCategoryId String?
+  tags              String[]      @default([])
+  pricing           Pricing?
+  pricingDetails    Json?
+  features          String[]      @default([])
+  faq               Json?
+  // Values for the directory's custom fields: { [fieldKey]: value }
+  attributes        Json          @default("{}")
+  isFeatured        Boolean       @default(false)
+  isTrending        Boolean       @default(false)
+  status            ListingStatus @default(PENDING)
+  // Counters kept in sync when reviews / bookmarks are written.
+  ratingAvg         Float         @default(0)
+  reviewCount       Int           @default(0)
+  bookmarkCount     Int           @default(0)
+  // Submission details
+  submittedById     String?
+  contactEmail      String?
+  rejectionReason   String?
+  publishedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  directory       Directory    @relation(fields: [directoryId], references: [id], onDelete: Cascade)
+  primaryCategory Category?    @relation("PrimaryCategory", fields: [primaryCategoryId], references: [id], onDelete: SetNull)
+  categories      Category[]   @relation("ListingCategories")
+  collections     Collection[]
+  submittedBy     User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+  reviews         Review[]
+  bookmarks       Bookmark[]
+
+  @@unique([directoryId, slug])
+  @@index([directoryId, status])
+  @@index([status, isFeatured])
+  @@index([status, isTrending])
+  @@index([submittedById])
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  isFeatured  Boolean  @default(false)
+  isPopular   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listings Listing[]
+}
+
+// ---------------------------------------------------------------------------
+// Users and what they do
+// ---------------------------------------------------------------------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  bio           String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  listings  Listing[]
+  reviews   Review[]
+  bookmarks Bookmark[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  listingId String
+  userId    String
+  rating    Int
+  title     String
+  content   String
+  helpful   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, userId])
+}
+
+model Bookmark {
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([listingId])
+}
+
+// ---------------------------------------------------------------------------
+// Content and newsletter
+// ---------------------------------------------------------------------------
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model BlogPost {
+  id          String     @id @default(cuid())
+  title       String
+  slug        String     @unique
+  excerpt     String     @default("")
+  content     String     @default("")
+  coverImage  String?
+  authorName  String     @default("")
+  readTime    Int        @default(1)
+  tags        String[]   @default([])
+  status      PostStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
+model NewsletterSubscriber {
+  id          String           @id @default(cuid())
+  email       String           @unique
+  status      SubscriberStatus @default(PENDING)
+  token       String           @unique @default(cuid())
+  createdAt   DateTime         @default(now())
+  confirmedAt DateTime?
+}
