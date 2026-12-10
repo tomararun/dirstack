@@ -232,3 +232,19 @@ automatically once their keys are set (see `.env.local.example`).
 
 Each environment needs its own `AUTH_SECRET`. Set it in the Vercel project settings for
 staging and production.
+
+## Admin panel
+
+Everything on the site is managed at `/admin` (admins only; see "Accounts" for making one).
+
+| Section | What it does |
+|---|---|
+| Overview | Counts, shortcuts, and every directory's status. |
+| Directories | Create, edit, publish, shut down, reopen and reorder directories; manage each one's categories and custom fields. Only empty directories can be deleted. |
+| Listings | Search and filter all listings; create, edit, hide, publish and delete them. |
+| Import CSV | Add up to 2,000 listings at once. Download the template for a directory to get its columns. Existing URL names are skipped, never overwritten. |
+| Collections | Curated sets of listings from any directory. |
+| Blog | Write posts in Markdown, as drafts or published. |
+| Users | Search users, grant or remove admin rights, delete accounts. |
+
+Images (logos, screenshots, covers) are entered as https links for now.

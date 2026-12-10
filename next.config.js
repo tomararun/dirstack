@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["geist"],
+  experimental: {
+    // CSV imports in the admin panel upload files of up to 5 MB.
+    serverActions: { bodySizeLimit: '6mb' },
+  },
   images: {
     remotePatterns: [
       {

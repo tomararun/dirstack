@@ -117,6 +117,8 @@ jobs:
           # Signed-out visitors are sent to log in.
           check /dashboard 302
           check /admin 302
+          check /admin/directories 302
+          check /admin/listings/import 302
 
           if [ "$fail" = "1" ]; then
             echo "--- server log"
