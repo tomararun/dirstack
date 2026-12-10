@@ -5,7 +5,7 @@ name: Pipeline
 
 on:
   push:
-    branches: [main, staging, production]
+    branches: [staging, production]
   pull_request:
     branches: [staging, production]
 
