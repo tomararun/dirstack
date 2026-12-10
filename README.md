@@ -190,3 +190,28 @@ npm run dev
 - Directory URLs are top-level (`/ai-tools`, `/ai-tools/some-listing`). A directory whose
   status is not `PUBLISHED` returns 404 and disappears from navigation, search and the
   sitemap; its data is kept.
+
+## Branches and releases
+
+| Branch | Purpose |
+|---|---|
+| `staging` | Where all new work lands. Every push is verified and deployed to the staging site for testing. |
+| `production` | The live site. Protected: it only changes through a pull request from `staging` whose checks pass. |
+
+To release what is on staging:
+
+```bash
+gh pr create --base production --head staging --title "Release" --body "What is in this release"
+```
+
+Merge the pull request once the checks are green. The merge triggers the production deploy.
+
+The pipeline (`.github/workflows/pipeline.yml`) verifies every push and pull request against a
+fresh Postgres database: migrations, seed, type-check, build and a route smoke test. Deploys
+run only when these repository secrets exist:
+
+| Secret | Used for |
+|---|---|
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Deploying to Vercel |
+| `STAGING_DATABASE_URL` | Migrating the staging database |
+| `PRODUCTION_DATABASE_URL` | Migrating the production database |
